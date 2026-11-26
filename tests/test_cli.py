@@ -112,3 +112,41 @@ def test_doctor_auto_creates_settings(monkeypatch, tmp_path):
     data = _yaml.safe_load(settings_file.read_text())
     assert "static" in data
     assert "timeout_seconds" in data["static"]
+
+
+def test_doctor_auto_creates_settings_is_complete(monkeypatch, tmp_path):
+    """Settings auto-generated from bundled template must have all top-level sections."""
+    import shutil
+
+    from vulnforge import cli
+
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    projects_file = config_dir / "projects.yaml"
+    projects_file.write_text("projects: {}\n")
+    settings_file = config_dir / "settings.yaml"
+
+    monkeypatch.setattr("vulnforge.cli.PROJECTS_FILE", projects_file)
+    monkeypatch.setattr("vulnforge.cli.SETTINGS_FILE", settings_file)
+    monkeypatch.setattr(shutil, "which", lambda cmd: f"/usr/bin/{cmd}" if cmd in ("semgrep", "codeql") else None)
+
+    cli.cmd_doctor(type("Args", (), {})())
+    import yaml as _yaml
+    data = _yaml.safe_load(settings_file.read_text())
+    expected_sections = {"source", "static", "patch", "report", "codeql", "knowledge", "fuzzing", "tasks", "coverage"}
+    actual_sections = set(data.keys())
+    missing = expected_sections - actual_sections
+    assert not missing, f"Missing sections in generated settings: {missing}"
+    assert "allowed_extensions" in data["source"]
+    assert "semgrep_binary" in data["static"]
+    assert "rules_file" in data["static"]
+    assert "allowed_query_suites" in data["codeql"]
+    assert "binary" in data["fuzzing"]
+    assert "max_file_mb" in data["fuzzing"]
+    assert "max_processes" in data["fuzzing"]
+    assert "max_response_bytes" in data["knowledge"]
+    assert "findings_dir" in data["report"]
+    assert "reports_dir" in data["report"]
+    assert "databases_dir" in data["codeql"]
+    assert "language" in data["codeql"]
+    assert "max_search_results" in data["source"]
