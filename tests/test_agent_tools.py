@@ -115,6 +115,38 @@ def test_import_scan_results_accepts_results_key(env):
     assert len(result["created_findings"]) == 1
 
 
+def test_import_scan_results_maps_severity(env):
+    """Semgrep severity (INFO/WARNING/ERROR) maps to finding severity (info/medium/high)."""
+    from vulnforge.findings import load_finding
+
+    _settings, task_id = env
+    scan_output = {
+        "findings": [
+            {
+                "check_id": "c-memory.error-rule",
+                "path": "src/a.c",
+                "start": {"line": 10},
+                "end": {"line": 15},
+                "extra": {"message": "Error", "severity": "ERROR"},
+            },
+            {
+                "check_id": "c-memory.warning-rule",
+                "path": "src/b.c",
+                "start": {"line": 20},
+                "end": {"line": 25},
+                "extra": {"message": "Warning", "severity": "WARNING"},
+            },
+        ]
+    }
+    result = import_scan_results(project="demo", task_id=task_id, scan_output=scan_output)
+    for fid in result["created_findings"]:
+        finding = load_finding(fid, _settings)
+        if "error-rule" in finding["title"]:
+            assert finding["severity"] == "high"
+        elif "warning-rule" in finding["title"]:
+            assert finding["severity"] == "medium"
+
+
 def test_import_scan_results_marks_evidence_truncation(env):
     """When evidence exceeds 10 items, evidence_truncated=True and evidence_total is set."""
     from vulnforge.findings import load_finding
@@ -136,6 +168,105 @@ def test_import_scan_results_marks_evidence_truncation(env):
     assert finding["evidence_truncated"] is True
     assert finding["evidence_total"] == 15
     assert len(finding["evidence"]) == 10
+
+
+def test_import_scan_results_separates_cwe_and_rule_id(env):
+    """cwe comes from metadata.cwe; rule_id comes from check_id last segment."""
+    from vulnforge.findings import load_finding
+
+    _settings, task_id = env
+    scan_output = {
+        "findings": [
+            {
+                "check_id": "c-memory.integer-overflow-before-bound",
+                "path": "src/a.c",
+                "start": {"line": 10},
+                "end": {"line": 15},
+                "extra": {
+                    "message": "Overflow",
+                    "metadata": {"cwe": "CWE-190"},
+                },
+            },
+        ]
+    }
+    result = import_scan_results(project="demo", task_id=task_id, scan_output=scan_output)
+    fid = result["created_findings"][0]
+    finding = load_finding(fid, _settings)
+    assert finding["rule_id"] == "integer-overflow-before-bound"
+    assert finding["cwe"] == "CWE-190"
+
+
+def test_enclosing_function_kr_style(env):
+    """K&R style function definition (brace on next line) is correctly parsed."""
+    _settings, task_id = env
+    import tempfile, os
+    tmpdir = _settings.parent / "source"
+    tmpdir.mkdir(parents=True, exist_ok=True)
+    test_file = tmpdir / "kr_test.c"
+    test_file.write_text("int main(void)\n{\n    return 0;\n}\n", encoding="utf-8")
+    scan_output = {
+        "findings": [
+            {
+                "check_id": "c-memory.test",
+                "path": "kr_test.c",
+                "start": {"line": 3},
+                "end": {"line": 3},
+                "extra": {"message": "Test"},
+            },
+        ]
+    }
+    result = import_scan_results(project="demo", task_id=task_id, scan_output=scan_output)
+    from vulnforge.findings import load_finding
+    finding = load_finding(result["created_findings"][0], _settings)
+    assert finding["location"]["function"] == "main"
+
+
+def test_enclosing_function_allman_style(env):
+    """Allman style function definition (brace on same line) is correctly parsed."""
+    _settings, task_id = env
+    tmpdir = _settings.parent / "source"
+    tmpdir.mkdir(parents=True, exist_ok=True)
+    test_file = tmpdir / "allman_test.c"
+    test_file.write_text("int foo(int x) {\n    return x + 1;\n}\n", encoding="utf-8")
+    scan_output = {
+        "findings": [
+            {
+                "check_id": "c-memory.test",
+                "path": "allman_test.c",
+                "start": {"line": 2},
+                "end": {"line": 2},
+                "extra": {"message": "Test"},
+            },
+        ]
+    }
+    result = import_scan_results(project="demo", task_id=task_id, scan_output=scan_output)
+    from vulnforge.findings import load_finding
+    finding = load_finding(result["created_findings"][0], _settings)
+    assert finding["location"]["function"] == "foo"
+
+
+def test_enclosing_function_prototype_no_match(env):
+    """Function prototype without body should not be returned as enclosing function."""
+    _settings, task_id = env
+    tmpdir = _settings.parent / "source"
+    tmpdir.mkdir(parents=True, exist_ok=True)
+    test_file = tmpdir / "proto_test.c"
+    test_file.write_text("int prototype(void);\n\nint other(void) {\n    return 0;\n}\n", encoding="utf-8")
+    scan_output = {
+        "findings": [
+            {
+                "check_id": "c-memory.test",
+                "path": "proto_test.c",
+                "start": {"line": 1},
+                "end": {"line": 1},
+                "extra": {"message": "Test"},
+            },
+        ]
+    }
+    result = import_scan_results(project="demo", task_id=task_id, scan_output=scan_output)
+    from vulnforge.findings import load_finding
+    finding = load_finding(result["created_findings"][0], _settings)
+    assert finding["location"]["function"] is None
 
 
 def test_audit_status_orphan_detection(env):
@@ -194,53 +325,3 @@ def test_revision_mismatch_blocks_scan(env, monkeypatch):
         semgrep_scan(project="demo", rules_file="rules/c-memory.yml")
     except (RuntimeError, FileNotFoundError) as exc:
         assert "revision" not in str(exc).lower()
-
-
-def test_enclosing_function_same_line_brace(env):
-    """Same-line brace function definitions are recognized."""
-    from vulnforge.mcp_servers.task_server import _enclosing_function
-
-    _settings, _task_id = env
-    source = env[0].parent / "source"
-    src_file = source / "test_same.c"
-    src_file.write_text(
-        "static int same_line(int a) {\n"
-        "    return a + 1;\n"
-        "}\n"
-    )
-    result = _enclosing_function("demo", "test_same.c", [{"start": {"line": 2}}])
-    assert result == "same_line"
-
-
-def test_enclosing_function_next_line_brace(env):
-    """GNU K&R style next-line brace function definitions are recognized."""
-    from vulnforge.mcp_servers.task_server import _enclosing_function
-
-    _settings, _task_id = env
-    source = env[0].parent / "source"
-    src_file = source / "test_next.c"
-    src_file.write_text(
-        "static int next_line(int a)\n"
-        "{\n"
-        "    return a + 1;\n"
-        "}\n"
-    )
-    result = _enclosing_function("demo", "test_next.c", [{"start": {"line": 3}}])
-    assert result == "next_line"
-
-
-def test_enclosing_function_prototype_not_matched(env):
-    """Function prototypes (ending with ;) are not mistaken for definitions."""
-    from vulnforge.mcp_servers.task_server import _enclosing_function
-
-    _settings, _task_id = env
-    source = env[0].parent / "source"
-    src_file = source / "test_proto.c"
-    src_file.write_text(
-        "int prototype(int a);\n"
-        "int caller(void) {\n"
-        "    return prototype(1);\n"
-        "}\n"
-    )
-    result = _enclosing_function("demo", "test_proto.c", [{"start": {"line": 3}}])
-    assert result == "caller"

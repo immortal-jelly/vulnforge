@@ -18,6 +18,7 @@ def valid_finding() -> dict:
         "project_id": "nginx",
         "status": "hypothesis",
         "title": "Unbounded copy candidate",
+        "severity": "medium",
         "evidence": [{"kind": "source", "path": "src/a.c", "line": 10}],
     }
 
@@ -47,6 +48,7 @@ def test_needs_validation_requires_blocked_reason(settings: Path):
         "project_id": "nginx",
         "status": "needs_validation",
         "title": "Blocked candidate",
+        "severity": "unknown",
         "evidence": [{"kind": "source", "path": "src/a.c", "line": 10}],
     }
     with pytest.raises(ValueError, match="blocked_reason"):
@@ -62,7 +64,7 @@ def test_needs_validation_rejects_severity(settings: Path):
         "project_id": "nginx",
         "status": "needs_validation",
         "title": "Blocked candidate",
-        "severity": "high",
+        "severity": "unknown",
         "blocked_reason": "Deployment proxy configuration is not visible in source",
         "evidence": [{"kind": "source", "path": "src/a.c", "line": 10}],
     }
@@ -76,6 +78,7 @@ def test_confirmed_requires_human_review(settings: Path):
         "project_id": "nginx",
         "status": "confirmed",
         "title": "Confirmed candidate",
+        "severity": "medium",
         "location": {"file": "src/a.c", "line_start": 10, "line_end": 20},
         "evidence": [{"kind": "source", "path": "src/a.c", "line": 10}],
     }

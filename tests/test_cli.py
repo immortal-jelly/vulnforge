@@ -69,14 +69,44 @@ def test_update(project_dir):
 
 def test_doctor_reports_missing(capsys, monkeypatch, tmp_path):
     from vulnforge import cli
+    import shutil
 
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "config").mkdir()
-    (tmp_path / "config/projects.yaml").write_text("projects: {}\n")
-    (tmp_path / "config/settings.yaml").write_text("tasks: {}\n")
-    # no semgrep/codeql on PATH, empty projects -> all base checks should pass except binaries
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    projects_file = config_dir / "projects.yaml"
+    projects_file.write_text("projects: {}\n")
+    settings_file = config_dir / "settings.yaml"
+    settings_file.write_text("tasks: {}\n")
+
+    monkeypatch.setattr("vulnforge.cli.PROJECTS_FILE", projects_file)
+    monkeypatch.setattr("vulnforge.cli.SETTINGS_FILE", settings_file)
+    monkeypatch.setattr(shutil, "which", lambda cmd: None)
+
     with pytest.raises(SystemExit):
         cli.cmd_doctor(type("Args", (), {})())
     output = capsys.readouterr().out
     assert "config/projects.yaml" in output
     assert "semgrep" in output
+
+
+def test_doctor_auto_creates_settings(monkeypatch, tmp_path):
+    from vulnforge import cli
+    import shutil
+
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    projects_file = config_dir / "projects.yaml"
+    projects_file.write_text("projects: {}\n")
+    settings_file = config_dir / "settings.yaml"
+
+    monkeypatch.setattr("vulnforge.cli.PROJECTS_FILE", projects_file)
+    monkeypatch.setattr("vulnforge.cli.SETTINGS_FILE", settings_file)
+    monkeypatch.setattr(shutil, "which", lambda cmd: None)
+
+    assert not settings_file.is_file()
+    cli.cmd_doctor(type("Args", (), {})())
+    assert settings_file.is_file()
+    import yaml as _yaml
+    data = _yaml.safe_load(settings_file.read_text())
+    assert "static" in data
+    assert "timeout_seconds" in data["static"]
