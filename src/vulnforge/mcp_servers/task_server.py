@@ -235,6 +235,9 @@ def import_scan_results(project: str, task_id: str, scan_output: dict) -> dict:
             function = _enclosing_function(project, path, items)
         line_start = min(int(item.get("start", {}).get("line", 1)) for item in items)
         line_end = max(int(item.get("end", {}).get("line", line_start)) for item in items)
+        raw_severity = str(items[0].get("extra", {}).get("severity", "WARNING")).upper()
+        severity_map = {"INFO": "info", "WARNING": "medium", "ERROR": "high"}
+        severity = severity_map.get(raw_severity, "unknown")
 
         from vulnforge.fingerprint import finding_fingerprint
 
@@ -246,6 +249,8 @@ def import_scan_results(project: str, task_id: str, scan_output: dict) -> dict:
             all_fingerprints.append(fingerprint)
         else:
             finding_id = new_finding_id()
+            rule_id = check_id.split(".")[-1] if "." in check_id else check_id
+            cwe = items[0].get("extra", {}).get("metadata", {}).get("cwe") if items else None
             evidence_items = [
                 {
                     "kind": "semgrep",
@@ -262,7 +267,10 @@ def import_scan_results(project: str, task_id: str, scan_output: dict) -> dict:
                 "project_id": project,
                 "status": "hypothesis",
                 "title": f"Semgrep: {check_id} in {path}",
-                "cwe": check_id,
+                "cwe": cwe,
+                "rule_id": rule_id,
+                "severity": severity,
+                "fingerprint": fingerprint,
                 "location": {
                     "file": path,
                     "function": function,
@@ -356,11 +364,19 @@ def _enclosing_function(project: str, path: str, items: list[dict]) -> str | Non
         return None
 
     start = min(int(item.get("start", {}).get("line", 1)) for item in items)
-    func_re = re.compile(r"^[A-Za-z_][A-Za-z0-9_ *]*\b([A-Za-z_][A-Za-z0-9_]*)\s*\([^;{}]*\)\s*\{\s*$")
-    for line in reversed(text[:max(0, start - 1)]):
+    func_re = re.compile(r"^[A-Za-z_][A-Za-z0-9_ *]*\b([A-Za-z_][A-Za-z0-9_]*)\s*\([^;{}]*\)\s*\{?\s*$")
+    lines_before = text[:max(0, start - 1)]
+    for i, line in enumerate(reversed(lines_before)):
         match = func_re.match(line.strip())
-        if match:
+        if not match:
+            continue
+        idx = len(lines_before) - i
+        if "{" in line.strip():
             return match.group(1)
+        for fwd in range(idx, min(len(lines_before), idx + 5)):
+            if lines_before[fwd].strip().startswith("{"):
+                return match.group(1)
+        continue
     return None
 
 
