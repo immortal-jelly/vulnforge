@@ -246,6 +246,17 @@ def import_scan_results(project: str, task_id: str, scan_output: dict) -> dict:
             all_fingerprints.append(fingerprint)
         else:
             finding_id = new_finding_id()
+            evidence_items = [
+                {
+                    "kind": "semgrep",
+                    "check_id": check_id,
+                    "path": path,
+                    "line": item.get("start", {}).get("line"),
+                    "message": str(item.get("extra", {}).get("message", ""))[:500],
+                }
+                for item in items
+            ]
+            evidence_total = len(evidence_items)
             finding = {
                 "finding_id": finding_id,
                 "project_id": project,
@@ -258,16 +269,9 @@ def import_scan_results(project: str, task_id: str, scan_output: dict) -> dict:
                     "line_start": line_start,
                     "line_end": line_end,
                 },
-                "evidence": [
-                    {
-                        "kind": "semgrep",
-                        "check_id": check_id,
-                        "path": path,
-                        "line": item.get("start", {}).get("line"),
-                        "message": str(item.get("extra", {}).get("message", ""))[:500],
-                    }
-                    for item in items[:10]
-                ],
+                "evidence": evidence_items[:10],
+                "evidence_truncated": evidence_total > 10,
+                "evidence_total": evidence_total,
             }
             save_finding(finding, SETTINGS_CONFIG)
             created_findings.append(finding_id)

@@ -97,6 +97,29 @@ def test_import_scan_results_rejects_oversized(env):
         import_scan_results(project="demo", task_id=task_id, scan_output=scan_output)
 
 
+def test_import_scan_results_marks_evidence_truncation(env):
+    """When evidence exceeds 10 items, evidence_truncated=True and evidence_total is set."""
+    from vulnforge.findings import load_finding
+
+    _settings, task_id = env
+    findings = [
+        {
+            "check_id": "c-memory.overflow",
+            "path": "src/a.c",
+            "start": {"line": 10 + i},
+            "end": {"line": 10 + i},
+            "extra": {"message": f"Match {i}"},
+        }
+        for i in range(15)
+    ]
+    result = import_scan_results(project="demo", task_id=task_id, scan_output={"findings": findings})
+    fid = result["created_findings"][0]
+    finding = load_finding(fid, _settings)
+    assert finding["evidence_truncated"] is True
+    assert finding["evidence_total"] == 15
+    assert len(finding["evidence"]) == 10
+
+
 def test_audit_status_orphan_detection(env):
     _settings, task_id = env
     scan_output = {"findings": [
