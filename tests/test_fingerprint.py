@@ -41,6 +41,7 @@ def test_duplicate_fingerprint_rejected(settings: Path):
             "status": "candidate",
             "title": "Same root cause",
             "cwe": "CWE-120",
+            "severity": "medium",
             "location": {"file": "src/a.c", "function": "parse"},
             "evidence": [],
         }
@@ -57,6 +58,7 @@ def test_explicit_fingerprint_allows_update(settings: Path):
         "status": "candidate",
         "title": "Same root cause",
         "fingerprint": "fp/demo/custom",
+        "severity": "medium",
         "location": {"file": "src/a.c"},
         "evidence": [],
     }

@@ -7,7 +7,8 @@
     "project_id",
     "status",
     "title",
-    "evidence"
+    "evidence",
+    "severity"
   ],
   "properties": {
     "finding_id": {

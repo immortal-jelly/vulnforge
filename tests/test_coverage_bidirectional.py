@@ -47,6 +47,7 @@ def _candidate_finding(settings: Path, finding_id: str, fingerprint: str) -> dic
             "project_id": "demo",
             "status": "candidate",
             "title": finding_id,
+            "severity": "medium",
             "fingerprint": fingerprint,
             "location": {"file": "src/a.c", "line_start": 1, "line_end": 2},
             "evidence": [{"kind": "source", "path": "src/a.c", "line": 1}],
