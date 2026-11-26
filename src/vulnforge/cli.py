@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -97,7 +98,6 @@ def cmd_update(args: argparse.Namespace) -> None:
 
 def cmd_doctor(_args: argparse.Namespace) -> None:
     """Check runtime dependencies and configuration health."""
-    import shutil
 
     checks: list[tuple[str, bool, str]] = []
 
@@ -114,8 +114,24 @@ def cmd_doctor(_args: argparse.Namespace) -> None:
     projects_ok = projects_file.is_file()
     checks.append(("config/projects.yaml", projects_ok, "exists" if projects_ok else "missing"))
 
-    settings_ok = SETTINGS_FILE.is_file()
-    checks.append(("config/settings.yaml", settings_ok, "exists" if settings_ok else "missing"))
+    settings_file = SETTINGS_FILE
+    if not settings_file.is_file():
+        settings_file.parent.mkdir(parents=True, exist_ok=True)
+        template = Path(__file__).resolve().parents[2] / "config" / "settings.yaml"
+        if template.is_file():
+            settings_file.write_text(template.read_text(encoding="utf-8"), encoding="utf-8")
+        else:
+            default_settings = {
+                "source": {"max_read_lines": 300, "max_file_bytes": 2000000},
+                "static": {"timeout_seconds": 1800, "max_output_bytes": 5000000, "max_files_per_scan": 200},
+                "patch": {"max_commits": 200, "max_diff_bytes": 1000000, "timeout_seconds": 60},
+                "report": {"max_findings": 1000},
+                "coverage": {"max_scan_import": 500},
+            }
+            settings_file.write_text(yaml.safe_dump(default_settings, sort_keys=False), encoding="utf-8")
+        checks.append(("config/settings.yaml", True, "created from template"))
+    else:
+        checks.append(("config/settings.yaml", True, "exists"))
 
     if projects_ok:
         data = load_yaml(projects_file)
