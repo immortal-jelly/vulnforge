@@ -101,7 +101,7 @@ def test_doctor_auto_creates_settings(monkeypatch, tmp_path):
 
     monkeypatch.setattr("vulnforge.cli.PROJECTS_FILE", projects_file)
     monkeypatch.setattr("vulnforge.cli.SETTINGS_FILE", settings_file)
-    monkeypatch.setattr(shutil, "which", lambda cmd: None)
+    monkeypatch.setattr(shutil, "which", lambda cmd: f"/usr/bin/{cmd}" if cmd in ("semgrep", "codeql") else None)
 
     assert not settings_file.is_file()
     cli.cmd_doctor(type("Args", (), {})())

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import shutil
 import sys
 from pathlib import Path
 
@@ -10,8 +9,7 @@ import yaml
 
 from vulnforge.config import load_yaml
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-_VULNFORGE_HOME = Path(os.getenv("VULNFORGE_HOME", _REPO_ROOT)).resolve()
+_VULNFORGE_HOME = Path(os.getenv("VULNFORGE_HOME", Path(__file__).resolve().parents[2])).resolve()
 PROJECTS_FILE = Path(os.getenv("VULNFORGE_PROJECTS", _VULNFORGE_HOME / "config" / "projects.yaml"))
 SETTINGS_FILE = Path(os.getenv("VULNFORGE_SETTINGS", _VULNFORGE_HOME / "config" / "settings.yaml"))
 
@@ -98,6 +96,7 @@ def cmd_update(args: argparse.Namespace) -> None:
 
 def cmd_doctor(_args: argparse.Namespace) -> None:
     """Check runtime dependencies and configuration health."""
+    import shutil
 
     checks: list[tuple[str, bool, str]] = []
 

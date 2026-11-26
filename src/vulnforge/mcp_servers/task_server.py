@@ -235,9 +235,6 @@ def import_scan_results(project: str, task_id: str, scan_output: dict) -> dict:
             function = _enclosing_function(project, path, items)
         line_start = min(int(item.get("start", {}).get("line", 1)) for item in items)
         line_end = max(int(item.get("end", {}).get("line", line_start)) for item in items)
-        raw_severity = str(items[0].get("extra", {}).get("severity", "WARNING")).upper()
-        severity_map = {"INFO": "info", "WARNING": "medium", "ERROR": "high"}
-        severity = severity_map.get(raw_severity, "unknown")
 
         from vulnforge.fingerprint import finding_fingerprint
 
@@ -251,6 +248,9 @@ def import_scan_results(project: str, task_id: str, scan_output: dict) -> dict:
             finding_id = new_finding_id()
             rule_id = check_id.split(".")[-1] if "." in check_id else check_id
             cwe = items[0].get("extra", {}).get("metadata", {}).get("cwe") if items else None
+            raw_severity = str(items[0].get("extra", {}).get("severity", "WARNING")).upper()
+            severity_map = {"INFO": "info", "WARNING": "medium", "ERROR": "high"}
+            severity = severity_map.get(raw_severity, "unknown")
             evidence_items = [
                 {
                     "kind": "semgrep",

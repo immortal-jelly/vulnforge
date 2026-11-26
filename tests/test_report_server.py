@@ -46,6 +46,7 @@ def test_generate_report_tri_state(env):
             "project_id": "demo",
             "title": finding_id.replace("-", " "),
             "status": status,
+            "severity": "medium",
             "location": {"file": f"src/{finding_id}.c", "line_start": 1, "line_end": 2},
             "evidence": [{"kind": "source", "path": f"src/{finding_id}.c", "line": 1}],
             **extra,
@@ -54,7 +55,8 @@ def test_generate_report_tri_state(env):
 
     confirmed = make_unique("finding-a", "confirmed", verification={"reproducible": True, "human_reviewed": True})
     blocked = make_unique(
-        "finding-b", "needs_validation", blocked_reason="Proxy behavior is not visible in source"
+        "finding-b", "needs_validation", severity="unknown",
+        blocked_reason="Proxy behavior is not visible in source"
     )
     candidate = make_unique("finding-c", "candidate")
     rejected = make_unique("finding-d", "rejected")

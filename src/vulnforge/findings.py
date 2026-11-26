@@ -24,8 +24,6 @@ def schema_path() -> Path:
 def validate_finding(finding: dict[str, Any], schema_file: str | Path | None = None) -> None:
     path = Path(schema_file or schema_path())
     schema = json.loads(path.read_text(encoding="utf-8"))
-    if "severity" not in finding:
-        finding["severity"] = "unknown"
     try:
         jsonschema.Draft202012Validator(schema).validate(finding)
     except jsonschema.ValidationError as exc:
@@ -126,6 +124,8 @@ def list_findings(settings_path: str | Path) -> list[dict[str, Any]]:
             continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
+            if "severity" not in data:
+                data["severity"] = "unknown"
             validate_finding(data)
         except (OSError, ValueError, json.JSONDecodeError):
             continue

@@ -64,7 +64,7 @@ def test_needs_validation_rejects_severity(settings: Path):
         "project_id": "nginx",
         "status": "needs_validation",
         "title": "Blocked candidate",
-        "severity": "unknown",
+        "severity": "high",
         "blocked_reason": "Deployment proxy configuration is not visible in source",
         "evidence": [{"kind": "source", "path": "src/a.c", "line": 10}],
     }
@@ -78,7 +78,7 @@ def test_confirmed_requires_human_review(settings: Path):
         "project_id": "nginx",
         "status": "confirmed",
         "title": "Confirmed candidate",
-        "severity": "medium",
+        "severity": "high",
         "location": {"file": "src/a.c", "line_start": 10, "line_end": 20},
         "evidence": [{"kind": "source", "path": "src/a.c", "line": 10}],
     }
@@ -90,3 +90,26 @@ def test_confirmed_requires_human_review(settings: Path):
     record["verification"]["human_reviewed"] = True
     saved = save_finding(record, settings)
     assert saved["status"] == "confirmed"
+
+
+def test_old_finding_without_severity_is_backfilled(settings: Path):
+    """Findings written before severity was required can still be loaded."""
+    import json
+
+    root = settings.parent / "findings"
+    root.mkdir(parents=True, exist_ok=True)
+    old_record = {
+        "finding_id": "finding-legacy",
+        "project_id": "nginx",
+        "status": "hypothesis",
+        "title": "Legacy finding without severity",
+        "evidence": [{"kind": "source", "path": "src/a.c", "line": 10}],
+    }
+    (root / "finding-legacy.json").write_text(json.dumps(old_record), encoding="utf-8")
+
+    loaded = load_finding("finding-legacy", settings)
+    assert loaded["severity"] == "unknown"
+
+    listed = list_findings(settings)
+    legacy = next(f for f in listed if f["finding_id"] == "finding-legacy")
+    assert legacy["severity"] == "unknown"

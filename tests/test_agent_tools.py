@@ -196,32 +196,7 @@ def test_import_scan_results_separates_cwe_and_rule_id(env):
     assert finding["cwe"] == "CWE-190"
 
 
-def test_enclosing_function_kr_style(env):
-    """K&R style function definition (brace on next line) is correctly parsed."""
-    _settings, task_id = env
-    import tempfile, os
-    tmpdir = _settings.parent / "source"
-    tmpdir.mkdir(parents=True, exist_ok=True)
-    test_file = tmpdir / "kr_test.c"
-    test_file.write_text("int main(void)\n{\n    return 0;\n}\n", encoding="utf-8")
-    scan_output = {
-        "findings": [
-            {
-                "check_id": "c-memory.test",
-                "path": "kr_test.c",
-                "start": {"line": 3},
-                "end": {"line": 3},
-                "extra": {"message": "Test"},
-            },
-        ]
-    }
-    result = import_scan_results(project="demo", task_id=task_id, scan_output=scan_output)
-    from vulnforge.findings import load_finding
-    finding = load_finding(result["created_findings"][0], _settings)
-    assert finding["location"]["function"] == "main"
-
-
-def test_enclosing_function_allman_style(env):
+def test_enclosing_function_same_line_brace(env):
     """Allman style function definition (brace on same line) is correctly parsed."""
     _settings, task_id = env
     tmpdir = _settings.parent / "source"
@@ -245,7 +220,31 @@ def test_enclosing_function_allman_style(env):
     assert finding["location"]["function"] == "foo"
 
 
-def test_enclosing_function_prototype_no_match(env):
+def test_enclosing_function_next_line_brace(env):
+    """K&R style function definition (brace on next line) is correctly parsed."""
+    _settings, task_id = env
+    tmpdir = _settings.parent / "source"
+    tmpdir.mkdir(parents=True, exist_ok=True)
+    test_file = tmpdir / "kr_test.c"
+    test_file.write_text("int main(void)\n{\n    return 0;\n}\n", encoding="utf-8")
+    scan_output = {
+        "findings": [
+            {
+                "check_id": "c-memory.test",
+                "path": "kr_test.c",
+                "start": {"line": 3},
+                "end": {"line": 3},
+                "extra": {"message": "Test"},
+            },
+        ]
+    }
+    result = import_scan_results(project="demo", task_id=task_id, scan_output=scan_output)
+    from vulnforge.findings import load_finding
+    finding = load_finding(result["created_findings"][0], _settings)
+    assert finding["location"]["function"] == "main"
+
+
+def test_enclosing_function_prototype_not_matched(env):
     """Function prototype without body should not be returned as enclosing function."""
     _settings, task_id = env
     tmpdir = _settings.parent / "source"
