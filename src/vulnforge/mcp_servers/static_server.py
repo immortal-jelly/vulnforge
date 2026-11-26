@@ -150,13 +150,46 @@ def semgrep_scan(project: str, rules_file: str | None = None) -> dict:
     """Run the configured Semgrep rules against a registered local source project.
 
     The executable and timeout are configuration-controlled. No arbitrary shell is accepted.
+    When the source tree exceeds max_files_per_scan (default 200), the scan is
+    automatically split into batches and results are merged.
     """
     root = project_root(project, override_config(PROJECTS_CONFIG))
     _check_revision(project)
     cfg = load_yaml(SETTINGS_CONFIG).get("static", {})
     rules = _validate_rules(rules_file, project)
-    timeout = max(10, min(int(cfg.get("timeout_seconds", 300)), 1800))
+    timeout = max(10, min(int(cfg.get("timeout_seconds", 1800)), 1800))
     max_output = int(cfg.get("max_output_bytes", 5_000_000))
+    max_files = int(cfg.get("max_files_per_scan", 200))
+
+    from vulnforge.mcp_servers.source_server import IGNORE_DIRS, get_allowed_extensions
+
+    allowed_ext = get_allowed_extensions(project)
+    all_files = sorted(
+        str(f) for f in root.rglob("*")
+        if f.is_file() and f.suffix in allowed_ext
+        and not any(part in IGNORE_DIRS for part in f.parts)
+    )
+
+    if max_files > 0 and len(all_files) > max_files:
+        batches = [all_files[i:i + max_files] for i in range(0, len(all_files), max_files)]
+        merged_findings: list[dict] = []
+        merged_errors: list[dict] = []
+        exit_codes: list[int] = []
+        for batch in batches:
+            batch_result = _run_semgrep(project, rules, batch, timeout, max_output)
+            merged_findings.extend(batch_result.get("findings", []))
+            merged_errors.extend(batch_result.get("errors", []))
+            exit_codes.append(batch_result.get("exit_code", 0))
+        return {
+            "project": project,
+            "files_scanned": len(all_files),
+            "batches": len(batches),
+            "exit_code": max(exit_codes) if exit_codes else 0,
+            "findings": merged_findings,
+            "errors": merged_errors,
+            "note": f"Scanned {len(all_files)} files in {len(batches)} batches. Static findings are candidates; they are not confirmed vulnerabilities.",
+        }
+
     result = _run_semgrep(project, rules, str(root), timeout, max_output)
     return {
         "project": project,
@@ -180,7 +213,7 @@ def semgrep_scan_files(project: str, files: list[str], rules_file: str | None = 
         validated.append(str(resolved))
     cfg = load_yaml(SETTINGS_CONFIG).get("static", {})
     rules = _validate_rules(rules_file, project)
-    timeout = max(10, min(int(cfg.get("timeout_seconds", 300)), 1800))
+    timeout = max(10, min(int(cfg.get("timeout_seconds", 1800)), 1800))
     max_output = int(cfg.get("max_output_bytes", 5_000_000))
     result = _run_semgrep(project, rules, validated, timeout, max_output)
     return {
@@ -198,7 +231,7 @@ def semgrep_scan_async(project: str, rules_file: str | None = None) -> dict:
     _check_revision(project)
     cfg = load_yaml(SETTINGS_CONFIG).get("static", {})
     rules = _validate_rules(rules_file, project)
-    timeout = max(10, min(int(cfg.get("timeout_seconds", 300)), 1800))
+    timeout = max(10, min(int(cfg.get("timeout_seconds", 1800)), 1800))
     max_output = int(cfg.get("max_output_bytes", 5_000_000))
     scan_id = f"scan-{uuid.uuid4().hex[:12]}"
     scan = {
@@ -299,7 +332,7 @@ def semgrep_scan_group(project: str, group_id: str, rules_file: str | None = Non
     validated = _get_scan_group_paths(project, group_id)
     cfg = load_yaml(SETTINGS_CONFIG).get("static", {})
     rules = _validate_rules(rules_file, project)
-    timeout = max(10, min(int(cfg.get("timeout_seconds", 300)), 1800))
+    timeout = max(10, min(int(cfg.get("timeout_seconds", 1800)), 1800))
     max_output = int(cfg.get("max_output_bytes", 5_000_000))
     result = _run_semgrep(project, rules, validated, timeout, max_output)
     return {

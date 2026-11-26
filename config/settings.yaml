@@ -7,8 +7,9 @@ source:
 static:
   semgrep_binary: semgrep
   rules_file: rules/c-memory.yml
-  timeout_seconds: 300
+  timeout_seconds: 1800
   max_output_bytes: 5000000
+  max_files_per_scan: 200
 
 patch:
   max_commits: 200

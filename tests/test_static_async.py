@@ -66,3 +66,28 @@ def test_semgrep_scan_list(env):
     scans = semgrep_scan_list(project="demo")
     assert len(scans["scans"]) >= 1
     assert scans["scans"][0]["scan_id"] == result["scan_id"]
+
+
+def test_semgrep_scan_auto_batches_large_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """When source files exceed max_files_per_scan, semgrep_scan auto-batches."""
+    from vulnforge.mcp_servers.static_server import semgrep_scan
+
+    monkeypatch.setenv("VULNFORGE_HOME", str(tmp_path))
+    source = tmp_path / "source"
+    source.mkdir()
+    for i in range(5):
+        (source / f"file{i}.c").write_text(f"void f{i}(void) {{}}\n")
+    projects = tmp_path / "projects.yaml"
+    projects.write_text(f"projects:\n  demo:\n    path: {source}\n    language: c\n")
+    settings = tmp_path / "settings.yaml"
+    settings.write_text(
+        "static:\n  semgrep_binary: semgrep\n  timeout_seconds: 30\n  max_files_per_scan: 2\n"
+    )
+    monkeypatch.setattr("vulnforge.mcp_servers.static_server.PROJECTS_CONFIG", projects)
+    monkeypatch.setattr("vulnforge.mcp_servers.static_server.SETTINGS_CONFIG", settings)
+    monkeypatch.setenv("VULNFORGE_PROJECTS", str(projects))
+    monkeypatch.setenv("VULNFORGE_SETTINGS", str(settings))
+
+    result = semgrep_scan(project="demo", rules_file="rules/c-memory.yml")
+    assert result.get("batches") == 3
+    assert result["files_scanned"] == 5
