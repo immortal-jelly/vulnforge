@@ -13,10 +13,16 @@ rules:
           - pattern: strncpy($DST, $SRC, $LEN)
           - pattern: memcpy($DST, $SRC, $LEN)
       - pattern-not: memcpy($DST, $SRC, (size_t)$LEN)
+      - pattern-not: memcpy($DST, "...", $LEN)
+      - pattern-not: strcpy($DST, "...")
+    metadata:
+      category: security
+      technology: [c]
+      cwe: "CWE-120"
 
   - id: c-memory.integer-overflow-before-bound
     languages: [c]
-    severity: WARNING
+    severity: ERROR
     message: >-
       Review whether attacker-controlled arithmetic can overflow before a
       bounds check. This pattern alone is not proof of a vulnerability.
@@ -25,6 +31,10 @@ rules:
       - metavariable-regex:
           metavariable: $TYPE
           regex: ^(int|unsigned int|long|size_t)$
+    metadata:
+      category: security
+      technology: [c]
+      cwe: "CWE-190"
 
   - id: c-memory.file-descriptor-leak
     languages: [c]
@@ -48,10 +58,14 @@ rules:
             ...
           }
           ...
+    metadata:
+      category: security
+      technology: [c]
+      cwe: "CWE-775"
 
   - id: c-memory.untrusted-format-string-review
     languages: [c]
-    severity: WARNING
+    severity: ERROR
     message: >-
       Review whether a non-literal printf-style format string is controlled
       by untrusted input.
@@ -63,3 +77,7 @@ rules:
       - pattern-not: printf("...", ...)
       - pattern-not: fprintf($FP, "...", ...)
       - pattern-not: snprintf($BUF, $SIZE, "...", ...)
+    metadata:
+      category: security
+      technology: [c]
+      cwe: "CWE-134"
