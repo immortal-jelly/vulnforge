@@ -177,7 +177,7 @@ def import_scan_results(project: str, task_id: str, scan_output: dict) -> dict:
                 for f in target.rglob("*"):
                     if f.is_file():
                         allowed_paths.add(f.relative_to(Path(source_root)).as_posix())
-        raw_results = scan_output.get("findings", [])
+        raw_results = scan_output.get("findings") or scan_output.get("results") or []
         filtered = []
         for r in raw_results:
             rp = str(r.get("path") or r.get("location", {}).get("path", ""))
@@ -194,7 +194,7 @@ def import_scan_results(project: str, task_id: str, scan_output: dict) -> dict:
     from vulnforge.findings import list_findings, new_finding_id, save_finding
 
     source_root = str(project_root(project, override_config(PROJECTS_CONFIG)))
-    raw_results = scan_output.get("findings", [])
+    raw_results = scan_output.get("findings") or scan_output.get("results") or []
     if not isinstance(raw_results, list):
         raise TypeError("scan_output.findings must be a list")
     from vulnforge.config import load_yaml
@@ -235,6 +235,9 @@ def import_scan_results(project: str, task_id: str, scan_output: dict) -> dict:
             function = _enclosing_function(project, path, items)
         line_start = min(int(item.get("start", {}).get("line", 1)) for item in items)
         line_end = max(int(item.get("end", {}).get("line", line_start)) for item in items)
+        raw_severity = str(items[0].get("extra", {}).get("severity", "WARNING")).upper()
+        severity_map = {"INFO": "info", "WARNING": "medium", "ERROR": "high"}
+        severity = severity_map.get(raw_severity, "unknown")
 
         from vulnforge.fingerprint import finding_fingerprint
 
@@ -246,28 +249,37 @@ def import_scan_results(project: str, task_id: str, scan_output: dict) -> dict:
             all_fingerprints.append(fingerprint)
         else:
             finding_id = new_finding_id()
+            rule_id = check_id.split(".")[-1] if "." in check_id else check_id
+            cwe = items[0].get("extra", {}).get("metadata", {}).get("cwe") if items else None
+            evidence_items = [
+                {
+                    "kind": "semgrep",
+                    "check_id": check_id,
+                    "path": path,
+                    "line": item.get("start", {}).get("line"),
+                    "message": str(item.get("extra", {}).get("message", ""))[:500],
+                }
+                for item in items
+            ]
+            evidence_total = len(evidence_items)
             finding = {
                 "finding_id": finding_id,
                 "project_id": project,
                 "status": "hypothesis",
                 "title": f"Semgrep: {check_id} in {path}",
-                "cwe": check_id,
+                "cwe": cwe,
+                "rule_id": rule_id,
+                "severity": severity,
+                "fingerprint": fingerprint,
                 "location": {
                     "file": path,
                     "function": function,
                     "line_start": line_start,
                     "line_end": line_end,
                 },
-                "evidence": [
-                    {
-                        "kind": "semgrep",
-                        "check_id": check_id,
-                        "path": path,
-                        "line": item.get("start", {}).get("line"),
-                        "message": str(item.get("extra", {}).get("message", ""))[:500],
-                    }
-                    for item in items[:10]
-                ],
+                "evidence": evidence_items[:10],
+                "evidence_truncated": evidence_total > 10,
+                "evidence_total": evidence_total,
             }
             save_finding(finding, SETTINGS_CONFIG)
             created_findings.append(finding_id)
@@ -352,11 +364,19 @@ def _enclosing_function(project: str, path: str, items: list[dict]) -> str | Non
         return None
 
     start = min(int(item.get("start", {}).get("line", 1)) for item in items)
-    func_re = re.compile(r"^[A-Za-z_][A-Za-z0-9_ *]*\b([A-Za-z_][A-Za-z0-9_]*)\s*\([^;{}]*\)\s*\{\s*$")
-    for line in reversed(text[:max(0, start - 1)]):
+    func_re = re.compile(r"^[A-Za-z_][A-Za-z0-9_ *]*\b([A-Za-z_][A-Za-z0-9_]*)\s*\([^;{}]*\)\s*\{?\s*$")
+    lines_before = text[:max(0, start - 1)]
+    for i, line in enumerate(reversed(lines_before)):
         match = func_re.match(line.strip())
-        if match:
+        if not match:
+            continue
+        idx = len(lines_before) - i
+        if "{" in line.strip():
             return match.group(1)
+        for fwd in range(idx, min(len(lines_before), idx + 5)):
+            if lines_before[fwd].strip().startswith("{"):
+                return match.group(1)
+        continue
     return None
 
 

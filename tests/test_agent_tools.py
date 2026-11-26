@@ -153,3 +153,53 @@ def test_revision_mismatch_blocks_scan(env, monkeypatch):
         semgrep_scan(project="demo", rules_file="rules/c-memory.yml")
     except (RuntimeError, FileNotFoundError) as exc:
         assert "revision" not in str(exc).lower()
+
+
+def test_enclosing_function_same_line_brace(env):
+    """Same-line brace function definitions are recognized."""
+    from vulnforge.mcp_servers.task_server import _enclosing_function
+
+    _settings, _task_id = env
+    source = env[0].parent / "source"
+    src_file = source / "test_same.c"
+    src_file.write_text(
+        "static int same_line(int a) {\n"
+        "    return a + 1;\n"
+        "}\n"
+    )
+    result = _enclosing_function("demo", "test_same.c", [{"start": {"line": 2}}])
+    assert result == "same_line"
+
+
+def test_enclosing_function_next_line_brace(env):
+    """GNU K&R style next-line brace function definitions are recognized."""
+    from vulnforge.mcp_servers.task_server import _enclosing_function
+
+    _settings, _task_id = env
+    source = env[0].parent / "source"
+    src_file = source / "test_next.c"
+    src_file.write_text(
+        "static int next_line(int a)\n"
+        "{\n"
+        "    return a + 1;\n"
+        "}\n"
+    )
+    result = _enclosing_function("demo", "test_next.c", [{"start": {"line": 3}}])
+    assert result == "next_line"
+
+
+def test_enclosing_function_prototype_not_matched(env):
+    """Function prototypes (ending with ;) are not mistaken for definitions."""
+    from vulnforge.mcp_servers.task_server import _enclosing_function
+
+    _settings, _task_id = env
+    source = env[0].parent / "source"
+    src_file = source / "test_proto.c"
+    src_file.write_text(
+        "int prototype(int a);\n"
+        "int caller(void) {\n"
+        "    return prototype(1);\n"
+        "}\n"
+    )
+    result = _enclosing_function("demo", "test_proto.c", [{"start": {"line": 3}}])
+    assert result == "caller"
