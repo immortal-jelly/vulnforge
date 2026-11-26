@@ -157,6 +157,7 @@ def import_scan_results(project: str, task_id: str, scan_output: dict) -> dict:
     task = load_task(task_id, SETTINGS_CONFIG)
     task_group = str(task.get("scan_group") or "")
     full_tree = bool(scan_output.get("full_tree", False))
+    source_root = str(project_root(project, override_config(PROJECTS_CONFIG)))
     if task_group and not full_tree:
         from vulnforge.mcp_servers.source_server import SCAN_GROUPS_CONFIG
         from vulnforge.scan_groups import resolve_scan_groups
@@ -166,7 +167,6 @@ def import_scan_results(project: str, task_id: str, scan_output: dict) -> dict:
         group = next((g for g in groups if g.get("group_id") == task_group), None)
         if group is None:
             raise ValueError(f"Task scan_group '{task_group}' not found in scan_groups.yaml")
-        source_root = str(project_root(project, override_config(PROJECTS_CONFIG)))
         allowed_paths = set()
         for gp in group.get("paths", []):
             target = (Path(source_root) / gp).resolve()

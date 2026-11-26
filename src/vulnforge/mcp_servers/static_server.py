@@ -297,7 +297,7 @@ def semgrep_scan_list(project: str | None = None) -> dict:
 
 def _get_scan_group_paths(project: str, group_id: str) -> list[str]:
     """Resolve scan group paths to validated absolute file paths."""
-    from vulnforge.mcp_servers.source_server import get_allowed_extensions, SCAN_GROUPS_CONFIG
+    from vulnforge.mcp_servers.source_server import SCAN_GROUPS_CONFIG, get_allowed_extensions
     from vulnforge.scan_groups import resolve_scan_groups
 
     root = project_root(project, override_config(PROJECTS_CONFIG))
@@ -327,7 +327,7 @@ def semgrep_scan_group(project: str, group_id: str, rules_file: str | None = Non
 
     Use list_scan_groups (source_server) to see available groups.
     """
-    root = project_root(project, override_config(PROJECTS_CONFIG))
+    project_root(project, override_config(PROJECTS_CONFIG))
     _check_revision(project)
     validated = _get_scan_group_paths(project, group_id)
     cfg = load_yaml(SETTINGS_CONFIG).get("static", {})

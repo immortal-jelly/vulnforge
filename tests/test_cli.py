@@ -68,8 +68,9 @@ def test_update(project_dir):
 
 
 def test_doctor_reports_missing(capsys, monkeypatch, tmp_path):
-    from vulnforge import cli
     import shutil
+
+    from vulnforge import cli
 
     config_dir = tmp_path / "config"
     config_dir.mkdir()
@@ -90,8 +91,9 @@ def test_doctor_reports_missing(capsys, monkeypatch, tmp_path):
 
 
 def test_doctor_auto_creates_settings(monkeypatch, tmp_path):
-    from vulnforge import cli
     import shutil
+
+    from vulnforge import cli
 
     config_dir = tmp_path / "config"
     config_dir.mkdir()
