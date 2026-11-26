@@ -177,7 +177,7 @@ def import_scan_results(project: str, task_id: str, scan_output: dict) -> dict:
                 for f in target.rglob("*"):
                     if f.is_file():
                         allowed_paths.add(f.relative_to(Path(source_root)).as_posix())
-        raw_results = scan_output.get("findings", [])
+        raw_results = scan_output.get("findings") or scan_output.get("results") or []
         filtered = []
         for r in raw_results:
             rp = str(r.get("path") or r.get("location", {}).get("path", ""))
@@ -194,7 +194,7 @@ def import_scan_results(project: str, task_id: str, scan_output: dict) -> dict:
     from vulnforge.findings import list_findings, new_finding_id, save_finding
 
     source_root = str(project_root(project, override_config(PROJECTS_CONFIG)))
-    raw_results = scan_output.get("findings", [])
+    raw_results = scan_output.get("findings") or scan_output.get("results") or []
     if not isinstance(raw_results, list):
         raise TypeError("scan_output.findings must be a list")
     from vulnforge.config import load_yaml

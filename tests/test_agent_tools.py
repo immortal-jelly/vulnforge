@@ -97,6 +97,24 @@ def test_import_scan_results_rejects_oversized(env):
         import_scan_results(project="demo", task_id=task_id, scan_output=scan_output)
 
 
+def test_import_scan_results_accepts_results_key(env):
+    """Semgrep raw JSON uses 'results' key, not 'findings' — import should accept both."""
+    _settings, task_id = env
+    scan_output = {
+        "results": [
+            {
+                "check_id": "c-memory.test-rule",
+                "path": "src/a.c",
+                "start": {"line": 10},
+                "end": {"line": 15},
+                "extra": {"message": "Test finding"},
+            },
+        ]
+    }
+    result = import_scan_results(project="demo", task_id=task_id, scan_output=scan_output)
+    assert len(result["created_findings"]) == 1
+
+
 def test_audit_status_orphan_detection(env):
     _settings, task_id = env
     scan_output = {"findings": [
