@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -8,7 +9,10 @@ import yaml
 
 from vulnforge.config import load_yaml
 
-PROJECTS_FILE = Path("config/projects.yaml")
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_VULNFORGE_HOME = Path(os.getenv("VULNFORGE_HOME", _REPO_ROOT)).resolve()
+PROJECTS_FILE = Path(os.getenv("VULNFORGE_PROJECTS", _VULNFORGE_HOME / "config" / "projects.yaml"))
+SETTINGS_FILE = Path(os.getenv("VULNFORGE_SETTINGS", _VULNFORGE_HOME / "config" / "settings.yaml"))
 
 VALID_FIELDS = {"path", "description", "revision", "build_command", "language"}
 
@@ -110,8 +114,7 @@ def cmd_doctor(_args: argparse.Namespace) -> None:
     projects_ok = projects_file.is_file()
     checks.append(("config/projects.yaml", projects_ok, "exists" if projects_ok else "missing"))
 
-    settings_file = Path("config/settings.yaml")
-    settings_ok = settings_file.is_file()
+    settings_ok = SETTINGS_FILE.is_file()
     checks.append(("config/settings.yaml", settings_ok, "exists" if settings_ok else "missing"))
 
     if projects_ok:
