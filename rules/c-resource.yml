@@ -9,6 +9,10 @@ rules:
       $FD = open(...);
       ...
       return ...;
+    metadata:
+      category: security
+      technology: [c]
+      cwe: "CWE-775"
 
   - id: vulnforge.memory-leak-review
     languages: [c]
@@ -26,6 +30,22 @@ rules:
               $PTR = calloc(...);
               ...
               return ...;
+      - pattern-not: |
+          $PTR = malloc(...);
+          ...
+          free($PTR);
+          ...
+          return ...;
+      - pattern-not: |
+          $PTR = calloc(...);
+          ...
+          free($PTR);
+          ...
+          return ...;
+    metadata:
+      category: security
+      technology: [c]
+      cwe: "CWE-401"
 
   - id: vulnforge.double-free-review
     languages: [c]
@@ -34,3 +54,7 @@ rules:
       Review whether the same pointer can be freed more than once due to
       error paths or missing NULL assignment.
     pattern: free($PTR)
+    metadata:
+      category: security
+      technology: [c]
+      cwe: "CWE-415"

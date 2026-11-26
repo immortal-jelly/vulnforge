@@ -1,7 +1,7 @@
 rules:
   - id: vulnforge.integer-conversion-review
     languages: [c]
-    severity: WARNING
+    severity: INFO
     message: >-
       Review implicit integer conversion and potential truncation when
       assigning between signed and unsigned types of different widths.
@@ -10,6 +10,7 @@ rules:
           - pattern: (unsigned int $X) = (int $Y)
           - pattern: (int $X) = (unsigned int $Y)
           - pattern: (unsigned long $X) = (unsigned int $Y)
+      - pattern-not: (unsigned int $X) = (unsigned int $Y)
 
   - id: vulnforge.arithmetic-overflow-review
     languages: [c]
@@ -22,14 +23,27 @@ rules:
           - pattern: $LEN + $OFFSET
           - pattern: $LEN - $OFFSET
           - pattern: $LEN * $COUNT
+      - pattern-not: sizeof(...) + $OFFSET
+      - pattern-not: $LEN + sizeof(...)
+      - pattern-not: sizeof(...) * $COUNT
+      - pattern-not: $COUNT * sizeof(...)
+      - pattern-not: $LEN + 0
+      - pattern-not: $LEN - 0
+      - pattern-not: $LEN * 0
+      - pattern-not: $LEN * 1
     metadata:
       category: security
       technology: [c]
+      cwe: "CWE-190"
 
   - id: vulnforge.sizeof-multiplication-review
     languages: [c]
-    severity: WARNING
+    severity: ERROR
     message: >-
       Review multiplication in sizeof or allocation expressions for
       potential integer overflow before the allocation.
     pattern: malloc(sizeof($TYPE) * $COUNT)
+    metadata:
+      category: security
+      technology: [c]
+      cwe: "CWE-190"
