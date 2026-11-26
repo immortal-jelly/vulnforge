@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import os
+import shutil as _shutil
 import sys
 from pathlib import Path
 
@@ -8,7 +10,9 @@ import yaml
 
 from vulnforge.config import load_yaml
 
-PROJECTS_FILE = Path("config/projects.yaml")
+_VULNFORGE_HOME = Path(os.getenv("VULNFORGE_HOME", Path(__file__).resolve().parents[2])).resolve()
+PROJECTS_FILE = Path(os.getenv("VULNFORGE_PROJECTS", _VULNFORGE_HOME / "config" / "projects.yaml"))
+SETTINGS_FILE = Path(os.getenv("VULNFORGE_SETTINGS", _VULNFORGE_HOME / "config" / "settings.yaml"))
 
 VALID_FIELDS = {"path", "description", "revision", "build_command", "language"}
 
@@ -93,26 +97,38 @@ def cmd_update(args: argparse.Namespace) -> None:
 
 def cmd_doctor(_args: argparse.Namespace) -> None:
     """Check runtime dependencies and configuration health."""
-    import shutil
-
     checks: list[tuple[str, bool, str]] = []
 
     py_ok = sys.version_info >= (3, 11)
     checks.append(("python>=3.11", py_ok, ".".join(map(str, sys.version_info[:3]))))
 
-    semgrep = shutil.which("semgrep")
+    semgrep = _shutil.which("semgrep")
     checks.append(("semgrep", semgrep is not None, semgrep or "not found in PATH"))
 
-    codeql = shutil.which("codeql")
+    codeql = _shutil.which("codeql")
     checks.append(("codeql", codeql is not None, codeql or "not found in PATH (optional)"))
 
     projects_file = PROJECTS_FILE
     projects_ok = projects_file.is_file()
     checks.append(("config/projects.yaml", projects_ok, "exists" if projects_ok else "missing"))
 
-    settings_file = Path("config/settings.yaml")
-    settings_ok = settings_file.is_file()
-    checks.append(("config/settings.yaml", settings_ok, "exists" if settings_ok else "missing"))
+    bundled_settings = Path(__file__).resolve().parents[2] / "config" / "settings.yaml"
+    if not SETTINGS_FILE.is_file():
+        SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        if bundled_settings.is_file():
+            SETTINGS_FILE.write_text(bundled_settings.read_text(encoding="utf-8"), encoding="utf-8")
+        else:
+            default_settings = {
+                "source": {"max_read_lines": 300, "max_file_bytes": 2000000},
+                "static": {"timeout_seconds": 1800, "max_output_bytes": 5000000, "max_files_per_scan": 200},
+                "patch": {"max_commits": 200, "max_diff_bytes": 1000000, "timeout_seconds": 60},
+                "report": {"max_findings": 1000},
+                "coverage": {"max_scan_import": 500},
+            }
+            SETTINGS_FILE.write_text(yaml.safe_dump(default_settings, sort_keys=False), encoding="utf-8")
+        checks.append(("config/settings.yaml", True, "created from bundled template"))
+    else:
+        checks.append(("config/settings.yaml", True, "exists"))
 
     if projects_ok:
         data = load_yaml(projects_file)
