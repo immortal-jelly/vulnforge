@@ -80,6 +80,9 @@
         "null"
       ]
     },
+    "rule_id": {
+      "type": "string"
+    },
     "severity": {
       "type": "string",
       "enum": [

@@ -97,6 +97,32 @@ def test_import_scan_results_rejects_oversized(env):
         import_scan_results(project="demo", task_id=task_id, scan_output=scan_output)
 
 
+def test_import_scan_results_separates_cwe_and_rule_id(env):
+    """cwe comes from metadata.cwe; rule_id comes from check_id last segment."""
+    from vulnforge.findings import load_finding
+
+    _settings, task_id = env
+    scan_output = {
+        "findings": [
+            {
+                "check_id": "c-memory.integer-overflow-before-bound",
+                "path": "src/a.c",
+                "start": {"line": 10},
+                "end": {"line": 15},
+                "extra": {
+                    "message": "Overflow",
+                    "metadata": {"cwe": "CWE-190"},
+                },
+            },
+        ]
+    }
+    result = import_scan_results(project="demo", task_id=task_id, scan_output=scan_output)
+    fid = result["created_findings"][0]
+    finding = load_finding(fid, _settings)
+    assert finding["rule_id"] == "integer-overflow-before-bound"
+    assert finding["cwe"] == "CWE-190"
+
+
 def test_audit_status_orphan_detection(env):
     _settings, task_id = env
     scan_output = {"findings": [

@@ -246,12 +246,16 @@ def import_scan_results(project: str, task_id: str, scan_output: dict) -> dict:
             all_fingerprints.append(fingerprint)
         else:
             finding_id = new_finding_id()
+            rule_id = check_id.split(".")[-1] if "." in check_id else check_id
+            cwe = items[0].get("extra", {}).get("metadata", {}).get("cwe") if items else None
             finding = {
                 "finding_id": finding_id,
                 "project_id": project,
                 "status": "hypothesis",
                 "title": f"Semgrep: {check_id} in {path}",
-                "cwe": check_id,
+                "cwe": cwe,
+                "rule_id": rule_id,
+                "fingerprint": fingerprint,
                 "location": {
                     "file": path,
                     "function": function,
