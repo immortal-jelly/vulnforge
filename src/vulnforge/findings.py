@@ -103,6 +103,48 @@ def save_finding(finding: dict[str, Any], settings_path: str | Path) -> dict[str
     return record
 
 
+_SEVERITY_MAP = {
+    "INFO": "info",
+    "WARNING": "medium",
+    "ERROR": "high",
+    "LOW": "low",
+    "MEDIUM": "medium",
+    "HIGH": "high",
+    "CRITICAL": "critical",
+    "UNKNOWN": "unknown",
+}
+
+
+def _normalize_severity(data: dict[str, Any]) -> None:
+    """Backfill/normalize severity in-place for legacy findings."""
+    sev = str(data.get("severity", "")).strip()
+    if not sev:
+        data["severity"] = "unknown"
+    elif sev in ("unknown", "info", "low", "medium", "high", "critical"):
+        pass
+    elif sev.upper() in _SEVERITY_MAP:
+        if str(data.get("status", "")) == "needs_validation":
+            data["severity"] = "unknown"
+        else:
+            data["severity"] = _SEVERITY_MAP[sev.upper()]
+    else:
+        data["severity"] = "unknown"
+
+
+_LEGACY_BLOCKED_REASON = "Pending validation - legacy finding requires manual review"
+
+
+def _normalize_legacy_finding(data: dict[str, Any]) -> None:
+    """Normalize legacy finding fields in-place for schema compatibility."""
+    _normalize_severity(data)
+    if str(data.get("status", "")) == "needs_validation":
+        if str(data.get("severity", "unknown")) != "unknown":
+            data["severity"] = "unknown"
+        blocked = str(data.get("blocked_reason") or "").strip()
+        if len(blocked) < 10:
+            data["blocked_reason"] = _LEGACY_BLOCKED_REASON
+
+
 def load_finding(finding_id: str, settings_path: str | Path) -> dict[str, Any]:
     if not FINDING_ID_RE.fullmatch(finding_id):
         raise ValueError("Invalid finding_id")
@@ -110,8 +152,7 @@ def load_finding(finding_id: str, settings_path: str | Path) -> dict[str, Any]:
     if not path.is_file():
         raise FileNotFoundError(f"Finding not found: {finding_id}")
     data = json.loads(path.read_text(encoding="utf-8"))
-    if "severity" not in data:
-        data["severity"] = "unknown"
+    _normalize_legacy_finding(data)
     validate_finding(data)
     return data
 
@@ -124,8 +165,7 @@ def list_findings(settings_path: str | Path) -> list[dict[str, Any]]:
             continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            if "severity" not in data:
-                data["severity"] = "unknown"
+            _normalize_legacy_finding(data)
             validate_finding(data)
         except (OSError, ValueError, json.JSONDecodeError):
             continue

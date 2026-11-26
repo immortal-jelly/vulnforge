@@ -125,7 +125,16 @@ def cmd_doctor(_args: argparse.Namespace) -> None:
                 "static": {"timeout_seconds": 1800, "max_output_bytes": 5000000, "max_files_per_scan": 200},
                 "patch": {"max_commits": 200, "max_diff_bytes": 1000000, "timeout_seconds": 60},
                 "report": {"max_findings": 1000},
-                "coverage": {"max_scan_import": 500},
+                "codeql": {
+                    "binary": "codeql",
+                    "create_timeout_seconds": 1800,
+                    "analyze_timeout_seconds": 3600,
+                    "max_output_bytes": 5000000,
+                },
+                "knowledge": {"http_timeout_seconds": 30, "git_timeout_seconds": 60},
+                "fuzzing": {"max_duration_seconds": 86400, "max_memory_mb": 2048, "max_cpu_seconds": 3600},
+                "tasks": {"tasks_dir": "tasks"},
+                "coverage": {"max_scan_import": 500, "ledger_dir": "coverage"},
             }
             settings_file.write_text(yaml.safe_dump(default_settings, sort_keys=False), encoding="utf-8")
         checks.append(("config/settings.yaml", True, "created from template"))

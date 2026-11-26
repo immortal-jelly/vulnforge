@@ -113,3 +113,30 @@ def test_old_finding_without_severity_is_backfilled(settings: Path):
     listed = list_findings(settings)
     legacy = next(f for f in listed if f["finding_id"] == "finding-legacy")
     assert legacy["severity"] == "unknown"
+
+
+def test_legacy_semgrep_severity_is_normalized(settings: Path):
+    """Findings with raw Semgrep severity (WARNING/INFO/ERROR) are normalized on read."""
+    import json
+
+    root = settings.parent / "findings"
+    root.mkdir(parents=True, exist_ok=True)
+    for raw, expected in [("WARNING", "medium"), ("ERROR", "high"), ("INFO", "info"), ("CRITICAL", "critical")]:
+        fid = f"finding-semgrep-{raw.lower()}"
+        record = {
+            "finding_id": fid,
+            "project_id": "nginx",
+            "status": "hypothesis",
+            "title": f"Legacy with severity={raw}",
+            "severity": raw,
+            "evidence": [{"kind": "source", "path": "src/a.c", "line": 10}],
+        }
+        (root / f"{fid}.json").write_text(json.dumps(record), encoding="utf-8")
+        loaded = load_finding(fid, settings)
+        assert loaded["severity"] == expected, f"severity {raw} should map to {expected}"
+
+    listed = list_findings(settings)
+    for raw, expected in [("WARNING", "medium"), ("ERROR", "high"), ("INFO", "info"), ("CRITICAL", "critical")]:
+        fid = f"finding-semgrep-{raw.lower()}"
+        item = next(f for f in listed if f["finding_id"] == fid)
+        assert item["severity"] == expected

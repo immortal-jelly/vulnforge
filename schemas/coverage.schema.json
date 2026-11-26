@@ -28,102 +28,55 @@
       },
       "canonical_refs": {
         "type": "object",
-        "required": [
-          "surface",
-          "boundary",
-          "subsystem",
-          "attack_class"
-        ],
+        "required": ["surface", "boundary", "subsystem", "attack_class"],
         "additionalProperties": false,
         "properties": {
-          "surface": {
-            "$ref": "#/$defs/canonicalRef"
-          },
-          "boundary": {
-            "$ref": "#/$defs/canonicalRef"
-          },
-          "subsystem": {
-            "$ref": "#/$defs/canonicalRef"
-          },
-          "attack_class": {
-            "$ref": "#/$defs/canonicalRef"
-          },
-          "lifecycle": {
-            "$ref": "#/$defs/canonicalRef"
-          }
+          "surface": {"$ref": "#/$defs/canonicalRef"},
+          "boundary": {"$ref": "#/$defs/canonicalRef"},
+          "subsystem": {"$ref": "#/$defs/canonicalRef"},
+          "attack_class": {"$ref": "#/$defs/canonicalRef"},
+          "lifecycle": {"$ref": "#/$defs/canonicalRef"}
         }
       },
-      "surface": {
-        "$ref": "#/$defs/label"
-      },
-      "boundary": {
-        "$ref": "#/$defs/label"
-      },
-      "subsystem": {
-        "$ref": "#/$defs/label"
-      },
-      "attack_class": {
-        "$ref": "#/$defs/label"
-      },
+      "surface": {"$ref": "#/$defs/label"},
+      "boundary": {"$ref": "#/$defs/label"},
+      "subsystem": {"$ref": "#/$defs/label"},
+      "attack_class": {"$ref": "#/$defs/label"},
       "starting_paths": {
         "type": "array",
         "minItems": 1,
         "uniqueItems": true,
-        "items": {
-          "$ref": "#/$defs/repoPath"
-        }
+        "items": {"$ref": "#/$defs/repoPath"}
       },
       "status": {
         "type": "string",
-        "enum": [
-          "planned",
-          "not_applicable",
-          "out_of_scope",
-          "in_progress",
-          "covered",
-          "candidate",
-          "blocked",
-          "deferred"
-        ]
+        "enum": ["planned", "not_applicable", "out_of_scope", "in_progress", "covered", "candidate", "blocked", "deferred"]
       },
       "owner": {
         "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/$defs/ownerId"
-          }
+          {"type": "null"},
+          {"$ref": "#/$defs/ownerId"}
         ]
       },
       "reviewed_paths": {
         "type": "array",
         "uniqueItems": true,
-        "items": {
-          "$ref": "#/$defs/repoPath"
-        }
+        "items": {"$ref": "#/$defs/repoPath"}
       },
       "local_checks": {
         "type": "array",
         "uniqueItems": true,
         "items": {
           "type": "object",
-          "required": [
-            "agent_id",
-            "reviewed_paths"
-          ],
+          "required": ["agent_id", "reviewed_paths"],
           "additionalProperties": true,
           "properties": {
-            "agent_id": {
-              "$ref": "#/$defs/ownerId"
-            },
+            "agent_id": {"$ref": "#/$defs/ownerId"},
             "reviewed_paths": {
               "type": "array",
               "minItems": 1,
               "uniqueItems": true,
-              "items": {
-                "$ref": "#/$defs/repoPath"
-              }
+              "items": {"$ref": "#/$defs/repoPath"}
             }
           }
         }

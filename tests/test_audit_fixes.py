@@ -252,3 +252,67 @@ def test_cwe_none_when_no_metadata(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     finding = get_finding(imported["created_findings"][0])
     assert finding["cwe"] is None
     assert finding["rule_id"] == "test-rule"
+
+
+def test_load_finding_normalizes_legacy_warning_severity(settings: Path):
+    """Legacy findings with severity=WARNING must be normalized to medium on read."""
+    save_finding(valid_finding(severity="medium"), settings)
+    findings_dir = settings.parent / "findings"
+    target = findings_dir / "finding-test123.json"
+    data = json.loads(target.read_text())
+    data["severity"] = "WARNING"
+    target.write_text(json.dumps(data))
+    loaded = load_finding("finding-test123", settings)
+    assert loaded["severity"] == "medium"
+
+
+def test_load_finding_normalizes_legacy_needs_validation(settings: Path):
+    """Legacy findings with needs_validation status, non-unknown severity, and missing
+    blocked_reason must be normalized on read."""
+    save_finding(valid_finding(severity="medium"), settings)
+    findings_dir = settings.parent / "findings"
+    target = findings_dir / "finding-test123.json"
+    data = json.loads(target.read_text())
+    data["status"] = "needs_validation"
+    data["severity"] = "WARNING"
+    data["blocked_reason"] = None
+    target.write_text(json.dumps(data))
+    loaded = load_finding("finding-test123", settings)
+    assert loaded["status"] == "needs_validation"
+    assert loaded["severity"] == "unknown"
+    assert loaded["blocked_reason"] is not None
+    assert len(loaded["blocked_reason"]) >= 10
+
+
+def test_list_findings_includes_legacy_warning_and_needs_validation(settings: Path):
+    """list_findings must not silently drop legacy WARNING or needs_validation findings."""
+    save_finding(valid_finding(severity="medium"), settings)
+    findings_dir = settings.parent / "findings"
+    legacy_warning = {
+        "finding_id": "finding-warn001",
+        "project_id": "nginx",
+        "status": "hypothesis",
+        "title": "Legacy WARNING finding",
+        "severity": "WARNING",
+        "evidence": [{"kind": "source", "path": "src/w.c", "line": 1}],
+        "fingerprint": "fp/nginx/warn001abc",
+    }
+    legacy_nv = {
+        "finding_id": "finding-nv001",
+        "project_id": "nginx",
+        "status": "needs_validation",
+        "title": "Legacy needs_validation without blocked_reason",
+        "severity": "ERROR",
+        "evidence": [{"kind": "source", "path": "src/n.c", "line": 1}],
+        "fingerprint": "fp/nginx/nv001abc",
+    }
+    (findings_dir / "finding-warn001.json").write_text(json.dumps(legacy_warning))
+    (findings_dir / "finding-nv001.json").write_text(json.dumps(legacy_nv))
+    results = list_findings(settings)
+    ids = [f["finding_id"] for f in results]
+    assert "finding-warn001" in ids
+    assert "finding-nv001" in ids
+    warn = next(f for f in results if f["finding_id"] == "finding-warn001")
+    assert warn["severity"] == "medium"
+    nv = next(f for f in results if f["finding_id"] == "finding-nv001")
+    assert nv["severity"] == "unknown"

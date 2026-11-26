@@ -14,3 +14,5 @@ fuzzing/*/build/
 fuzzing/*/corpus/
 tmp/
 scans/
+.repowise/
+reply.md
